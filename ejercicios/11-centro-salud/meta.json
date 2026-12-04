@@ -1,0 +1,51 @@
+{
+  "id": 11,
+  "slug": "11-centro-salud",
+  "title": "Centro de Salud",
+  "subtitle": "Medicos, empleados sanitarios, sustituciones, horarios, vacaciones y pacientes",
+  "category": "Salud y Medicina",
+  "schema": "ej11_centro_salud",
+  "summary": "Administra la plantilla de un centro de salud mediante una jerarquia de personal dividida en medicos (titulares, interinos y sustitutos con historial de altas y bajas) y resto de empleados, incluyendo horarios semanales de consulta, periodos vacacionales y asignacion de pacientes.",
+  "normalization": [
+    "1FN: Los horarios de consulta diarios, los periodos de sustitucion y las vacaciones se extraen a tablas independientes para evitar atributos multivaluados.",
+    "2FN: Cada atributo no clave depende de la clave primaria completa de su entidad; los atributos especificos de medicos y empleados se separan en subtipos con clave compartida nif.",
+    "3FN: Se eliminan dependencias transitivas unificando los datos comunes en personal y evitando duplicar informacion del medico dentro de paciente o de las tablas de horarios y vacaciones."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Medicos residentes en Castellon",
+      "description": "Lista el personal medico cuya poblacion de residencia es Castellon, ordenado por nombre.",
+      "sql": "SELECT nif, nombre, telefono, poblacion, num_ss FROM personal WHERE poblacion = 'Castellon' AND rol_personal = 'MEDICO' ORDER BY nombre ASC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Vacaciones planificadas del segundo semestre",
+      "description": "Muestra los periodos de vacaciones planificados a partir de julio de 2024.",
+      "sql": "SELECT nif_personal, fecha_inicio, fecha_fin, estado FROM vacacion WHERE estado = 'PLANIFICADA' AND fecha_inicio >= '2024-07-01' ORDER BY fecha_inicio ASC;"
+    },
+    {
+      "id": "q3",
+      "type": "INNER JOIN",
+      "title": "Medicos sustitutos activos en el centro",
+      "description": "Obtiene los medicos sustitutos con una sustitucion en curso (sin fecha de baja registrada).",
+      "sql": "SELECT p.nombre AS medico, m.num_colegiado, s.fecha_alta, s.fecha_baja FROM medico m INNER JOIN personal p ON m.nif = p.nif INNER JOIN sustitucion s ON m.nif = s.nif_medico WHERE m.tipo_medico = 'SUSTITUTO' AND s.fecha_baja IS NULL ORDER BY s.fecha_alta ASC;"
+    },
+    {
+      "id": "q4",
+      "type": "LEFT JOIN",
+      "title": "Pacientes, medico asignado y horarios de consulta",
+      "description": "Combina pacientes con su medico de cabecera y las franjas de consulta disponibles cada dia.",
+      "sql": "SELECT pa.nombre AS paciente, pe.nombre AS medico, m.tipo_medico, h.dia_semana, h.hora_inicio, h.hora_fin FROM paciente pa INNER JOIN medico m ON pa.nif_medico = m.nif INNER JOIN personal pe ON m.nif = pe.nif LEFT JOIN horario_consulta h ON m.nif = h.nif_medico ORDER BY pa.nombre, h.dia_semana;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregacion GROUP BY / HAVING",
+      "title": "Carga asistencial de medicos con mas pacientes",
+      "description": "Cuenta los pacientes asignados por medico y filtra aquellos con al menos dos pacientes.",
+      "sql": "SELECT pe.nombre AS medico, m.tipo_medico, COUNT(pa.nif) AS total_pacientes FROM medico m INNER JOIN personal pe ON m.nif = pe.nif INNER JOIN paciente pa ON m.nif = pa.nif_medico GROUP BY m.nif, pe.nombre, m.tipo_medico HAVING COUNT(pa.nif) >= 2 ORDER BY total_pacientes DESC;"
+    }
+  ]
+}

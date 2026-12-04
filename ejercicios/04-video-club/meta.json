@@ -1,0 +1,51 @@
+{
+  "id": 4,
+  "slug": "04-video-club",
+  "title": "Vídeo Club",
+  "subtitle": "Catálogo de películas, copias en cinta, préstamos activos/históricos, preferencias y lista de espera",
+  "category": "Entretenimiento",
+  "schema": "ej04_video_club",
+  "summary": "Implementación en 3FN del esquema conceptual de un vídeo club, separando préstamos activos e históricos, catálogo de películas con reparto, copias físicas en cinta, preferencias de socios y cola de lista de espera.",
+  "normalization": [
+    "1FN: Se eliminan listas multivaloradas de actores por película y de directores, actores y géneros favoritos por socio mediante tablas asociativas dedicadas.",
+    "2FN: Todas las relaciones con clave compuesta (pelicula_actor, prestamo_finalizado, lista_espera y preferencias) tienen atributos que dependen de la clave primaria completa.",
+    "3FN: Director, género y película están separados en sus propias tablas sin dependencias transitivas; cinta solo referencia el título de la película y prestamo_actual garantiza que cada cinta esté prestada como máximo a un socio a la vez."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Películas de Ciencia Ficción o Suspense",
+      "description": "Filtra el catálogo por los géneros Ciencia Ficción y Suspense ordenados alfabéticamente por título.",
+      "sql": "SELECT titulo, nombre_director, nombre_genero FROM pelicula WHERE nombre_genero IN ('Ciencia Ficción', 'Suspense') ORDER BY titulo ASC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Préstamos devueltos con 3 o más días de duración",
+      "description": "Consulta el histórico de devoluciones para listar préstamos cuya duración fue de al menos 3 días.",
+      "sql": "SELECT codigo_socio, num_cinta, fecha_prestamo, fecha_devolucion, (fecha_devolucion - fecha_prestamo) AS dias_prestamo FROM prestamo_finalizado WHERE (fecha_devolucion - fecha_prestamo) >= 3 ORDER BY fecha_devolucion DESC;"
+    },
+    {
+      "id": "q3",
+      "type": "INNER JOIN",
+      "title": "Préstamos activos con película y socio",
+      "description": "Combina prestamo_actual, cinta, pelicula y socio para consultar las cintas actualmente fuera del local.",
+      "sql": "SELECT pa.num_cinta, p.titulo, p.nombre_genero, s.codigo AS codigo_socio, s.nombre AS socio, s.telefono, pa.fecha_prestamo FROM prestamo_actual pa INNER JOIN cinta c ON pa.num_cinta = c.numero INNER JOIN pelicula p ON c.titulo_pelicula = p.titulo INNER JOIN socio s ON pa.codigo_socio = s.codigo ORDER BY pa.fecha_prestamo ASC;"
+    },
+    {
+      "id": "q4",
+      "type": "LEFT JOIN",
+      "title": "Disponibilidad de todas las cintas",
+      "description": "Cruza todas las copias en cinta con los préstamos activos para mostrar qué copias están disponibles y cuáles prestadas.",
+      "sql": "SELECT c.numero AS num_cinta, p.titulo, p.nombre_genero, CASE WHEN pa.num_cinta IS NOT NULL THEN 'Prestada' ELSE 'Disponible' END AS estado_cinta, pa.fecha_prestamo FROM cinta c INNER JOIN pelicula p ON c.titulo_pelicula = p.titulo LEFT JOIN prestamo_actual pa ON c.numero = pa.num_cinta ORDER BY p.titulo, c.numero;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación (GROUP BY / HAVING)",
+      "title": "Películas con mayor cola en lista de espera",
+      "description": "Agrupa la lista de espera por película y filtra aquellos títulos con 2 o más socios esperando disponibilidad.",
+      "sql": "SELECT p.titulo, p.nombre_genero, COUNT(le.codigo_socio) AS socios_en_espera FROM pelicula p INNER JOIN lista_espera le ON p.titulo = le.titulo_pelicula GROUP BY p.titulo, p.nombre_genero HAVING COUNT(le.codigo_socio) >= 2 ORDER BY socios_en_espera DESC, p.titulo ASC;"
+    }
+  ]
+}

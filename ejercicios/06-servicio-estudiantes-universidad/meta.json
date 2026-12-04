@@ -1,0 +1,51 @@
+{
+  "id": 6,
+  "slug": "06-servicio-estudiantes-universidad",
+  "title": "Servicio de Estudiantes de la Universidad",
+  "subtitle": "Gestión académica de titulaciones, asignaturas, departamentos, áreas y docencia",
+  "category": "Educación Superior",
+  "schema": "ej06_universidad",
+  "summary": "Base de datos relacional en 3FN para sustituir ficheros de asignaturas y profesores de una universidad, modelando departamentos, áreas de conocimiento, titulaciones, horarios de tutorías, docencia, libre configuración, incompatibilidades y equivalencias.",
+  "normalization": [
+    "1FN: Se eliminan atributos multivaluados extrayendo los horarios de consulta a consulta_profesor y las listas de incompatibilidades, equivalencias y libre configuración a tablas asociativas.",
+    "2FN: Las relaciones N:M (docencia, asignatura_libre_config, asignatura_incompatible y asignatura_equivalente) almacenan exclusivamente atributos dependientes de toda su clave compuesta.",
+    "3FN: Se evita la dependencia transitiva profesor -> area_conocimiento -> departamento y asignatura -> area_conocimiento -> departamento, manteniendo departamento únicamente en area_conocimiento."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Asignaturas optativas y de libre configuración",
+      "description": "Obtiene las asignaturas optativas o habilitadas como libre configuración con al menos 5 créditos totales.",
+      "sql": "SELECT codigo, nombre, tipo, curso, duracion, (creditos_teo + creditos_prac) AS creditos_totales FROM asignatura WHERE (tipo = 'Optativa' OR lib_conf = TRUE) AND (creditos_teo + creditos_prac) >= 5.0 ORDER BY curso ASC, nombre ASC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Tutorías de lunes y jueves",
+      "description": "Filtra las franjas de consulta de los profesores programadas los lunes o jueves ordenadas cronológicamente.",
+      "sql": "SELECT id_consulta, id_profesor, dia_semana, hora_inicio, hora_fin FROM consulta_profesor WHERE dia_semana IN ('Lunes', 'Jueves') ORDER BY dia_semana, hora_inicio;"
+    },
+    {
+      "id": "q3",
+      "type": "Consulta con JOIN",
+      "title": "Informe integrado de docencia por asignatura",
+      "description": "Une asignatura, titulacion, area_conocimiento, departamento, docencia y profesor para reproducir el informe académico.",
+      "sql": "SELECT a.codigo, a.nombre AS asignatura, t.nombre AS titulacion, ar.nombre AS area, d.nombre AS departamento, p.nombre AS profesor, doc.curso_academico FROM asignatura a INNER JOIN titulacion t ON t.id_titulacion = a.id_titulacion INNER JOIN area_conocimiento ar ON ar.id_area = a.id_area INNER JOIN departamento d ON d.id_departamento = ar.id_departamento INNER JOIN docencia doc ON doc.codigo_asignatura = a.codigo INNER JOIN profesor p ON p.id_profesor = doc.id_profesor ORDER BY a.codigo, p.nombre;"
+    },
+    {
+      "id": "q4",
+      "type": "Consulta con JOIN",
+      "title": "Mapa de incompatibilidades de asignaturas",
+      "description": "Lista todas las asignaturas junto con las asignaturas incompatibles registradas mediante LEFT JOIN reflexivo.",
+      "sql": "SELECT a.codigo, a.nombre AS asignatura, ai.codigo_incompatible, inc.nombre AS asignatura_incompatible FROM asignatura a LEFT JOIN asignatura_incompatible ai ON ai.codigo_asignatura = a.codigo LEFT JOIN asignatura inc ON inc.codigo = ai.codigo_incompatible ORDER BY a.codigo, ai.codigo_incompatible;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación y agrupación",
+      "title": "Carga de créditos por área de conocimiento",
+      "description": "Agrupa las asignaturas por área de conocimiento mostrando áreas con al menos 2 asignaturas, suma y promedio de créditos.",
+      "sql": "SELECT ar.nombre AS area_conocimiento, COUNT(a.codigo) AS num_asignaturas, SUM(a.creditos_teo + a.creditos_prac) AS total_creditos, ROUND(AVG(a.creditos_teo + a.creditos_prac), 2) AS promedio_creditos FROM area_conocimiento ar INNER JOIN asignatura a ON a.id_area = ar.id_area GROUP BY ar.id_area, ar.nombre HAVING COUNT(a.codigo) >= 2 ORDER BY total_creditos DESC;"
+    }
+  ]
+}

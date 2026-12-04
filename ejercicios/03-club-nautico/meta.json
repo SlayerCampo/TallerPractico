@@ -1,0 +1,51 @@
+{
+  "id": 3,
+  "slug": "03-club-nautico",
+  "title": "Club Náutico",
+  "subtitle": "Gestión de socios, embarcaciones con amarre y registro de salidas con patrón",
+  "category": "Deportes y Ocio",
+  "schema": "ej03_club_nautico",
+  "summary": "Modelo relacional en 3FN para un club náutico que unifica los datos personales en una entidad persona para evitar duplicidad entre socios propietarios y patrones externos en el control de barcos y salidas.",
+  "normalization": [
+    "1FN: Todos los atributos de personas, socios, barcos y salidas son atómicos y sin grupos repetitivos.",
+    "2FN: Todas las entidades poseen claves primarias simples (dni, num_socio, matricula, id_salida), cumpliendo dependencia funcional completa.",
+    "3FN: La separación de persona como supertipo evita duplicar datos personales cuando un socio actúa también como patrón de una salida, eliminando redundancias y anomalías de actualización."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Barcos con cuota de amarre superior a 350 €",
+      "description": "Filtra las embarcaciones cuya cuota de amarre supera los 350 euros, ordenadas de mayor a menor importe.",
+      "sql": "SELECT matricula, nombre, num_amarre, cuota_amarre FROM barco WHERE cuota_amarre > 350.00 ORDER BY cuota_amarre DESC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Salidas náuticas desde junio de 2025",
+      "description": "Lista las salidas registradas a partir del 1 de junio de 2025 ordenadas por fecha y hora.",
+      "sql": "SELECT id_salida, matricula_barco, dni_patron, fecha_hora_salida, destino FROM salida WHERE fecha_hora_salida >= '2025-06-01 00:00:00' ORDER BY fecha_hora_salida ASC;"
+    },
+    {
+      "id": "q3",
+      "type": "INNER JOIN",
+      "title": "Embarcaciones y sus socios propietarios",
+      "description": "Combina barco, socio y persona para mostrar la flota del club junto con el nombre de cada propietario.",
+      "sql": "SELECT b.matricula, b.nombre AS barco, b.num_amarre, b.cuota_amarre, s.num_socio, p.nombre || ' ' || p.apellidos AS propietario FROM barco b INNER JOIN socio s ON b.num_socio = s.num_socio INNER JOIN persona p ON s.dni = p.dni ORDER BY s.num_socio, b.nombre;"
+    },
+    {
+      "id": "q4",
+      "type": "LEFT JOIN",
+      "title": "Salidas distinguiendo patrones socios y externos",
+      "description": "Muestra cada salida con su barco y patrón, usando LEFT JOIN con socio para identificar si el patrón pertenece al club o es externo.",
+      "sql": "SELECT sa.id_salida, sa.fecha_hora_salida, b.nombre AS barco, sa.destino, p.nombre || ' ' || p.apellidos AS patron, CASE WHEN so.num_socio IS NOT NULL THEN 'Socio' ELSE 'Externo' END AS tipo_patron FROM salida sa INNER JOIN barco b ON sa.matricula_barco = b.matricula INNER JOIN persona p ON sa.dni_patron = p.dni LEFT JOIN socio so ON p.dni = so.dni ORDER BY sa.fecha_hora_salida;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación (GROUP BY / HAVING)",
+      "title": "Barcos con dos o más salidas registradas",
+      "description": "Agrupa las salidas por embarcación y selecciona aquellas que acumulan al menos 2 navegaciones.",
+      "sql": "SELECT b.matricula, b.nombre AS barco, COUNT(sa.id_salida) AS total_salidas FROM barco b INNER JOIN salida sa ON b.matricula = sa.matricula_barco GROUP BY b.matricula, b.nombre HAVING COUNT(sa.id_salida) >= 2 ORDER BY total_salidas DESC, b.nombre ASC;"
+    }
+  ]
+}

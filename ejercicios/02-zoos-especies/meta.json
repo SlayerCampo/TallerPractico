@@ -1,0 +1,51 @@
+{
+  "id": 2,
+  "slug": "02-zoos-especies",
+  "title": "Zoos y Especies Animales",
+  "subtitle": "Catálogo mundial de parques zoológicos, especies y ejemplares albergados",
+  "category": "Conservación y Fauna",
+  "schema": "ej02_zoos",
+  "summary": "Esquema relacional en 3FN que gestiona parques zoológicos, catálogo taxonómico de especies animales con estado de amenaza y el inventario individual de ejemplares, normalizando la relación país-continente.",
+  "normalization": [
+    "1FN: Todos los atributos de zoológicos, especies y animales son atómicos, con dominio restringido para sexo, continente y año de nacimiento.",
+    "2FN: Todas las tablas tienen clave primaria simple y sus atributos dependen íntegramente de dicha clave.",
+    "3FN: Se extrae la tabla pais(nombre_pais, continente) para eliminar la dependencia transitiva num_identificacion -> pais_origen -> continente y reutilizarla desde zoo."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Zoos con presupuesto anual superior a 15 millones",
+      "description": "Lista los zoológicos con presupuesto anual mayor a 15.000.000 ordenados de mayor a menor superficie.",
+      "sql": "SELECT id_zoo, nombre, ciudad, nombre_pais, tamano_m2, presupuesto_anual FROM zoo WHERE presupuesto_anual > 15000000 ORDER BY tamano_m2 DESC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Especies en peligro de extinción",
+      "description": "Filtra las especies cuyo indicador de peligro de extinción es verdadero, ordenadas por familia y nombre vulgar.",
+      "sql": "SELECT nombre_cientifico, nombre_vulgar, familia FROM especie WHERE peligro_extincion = TRUE ORDER BY familia ASC, nombre_vulgar ASC;"
+    },
+    {
+      "id": "q3",
+      "type": "INNER JOIN",
+      "title": "Inventario completo de ejemplares con continente de origen",
+      "description": "Combina animal, especie, zoo y pais para mostrar cada ejemplar con su especie, parque anfitrión y continente de origen.",
+      "sql": "SELECT a.num_identificacion, e.nombre_vulgar, z.nombre AS zoo, a.sexo, a.anio_nacimiento, p.nombre_pais AS pais_origen, p.continente FROM animal a INNER JOIN especie e ON a.nombre_cientifico = e.nombre_cientifico INNER JOIN zoo z ON a.id_zoo = z.id_zoo INNER JOIN pais p ON a.pais_origen = p.nombre_pais ORDER BY z.nombre, a.num_identificacion;"
+    },
+    {
+      "id": "q4",
+      "type": "LEFT JOIN",
+      "title": "Zoos europeos y sus animales albergados",
+      "description": "Obtiene los parques zoológicos situados en Europa junto con los animales registrados en cada uno.",
+      "sql": "SELECT z.nombre AS zoo, z.ciudad, p.continente, a.num_identificacion, e.nombre_vulgar FROM zoo z INNER JOIN pais p ON z.nombre_pais = p.nombre_pais LEFT JOIN animal a ON z.id_zoo = a.id_zoo LEFT JOIN especie e ON a.nombre_cientifico = e.nombre_cientifico WHERE p.continente = 'Europa' ORDER BY z.nombre, a.num_identificacion;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación (GROUP BY / HAVING)",
+      "title": "Zoos con dos o más animales y edad media",
+      "description": "Cuenta los ejemplares por zoológico y calcula el año promedio de nacimiento para parques con al menos 2 animales.",
+      "sql": "SELECT z.nombre AS zoo, z.ciudad, COUNT(a.num_identificacion) AS total_animales, ROUND(AVG(a.anio_nacimiento), 1) AS promedio_anio_nac FROM zoo z INNER JOIN animal a ON z.id_zoo = a.id_zoo GROUP BY z.id_zoo, z.nombre, z.ciudad HAVING COUNT(a.num_identificacion) >= 2 ORDER BY total_animales DESC, z.nombre ASC;"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": 13,
+  "slug": "13-guarderia",
+  "title": "Guardería Infantil",
+  "subtitle": "Control de matrículas, recogidas autorizadas, alergias y facturación de comidas",
+  "category": "Educación y Servicios",
+  "schema": "ej13_guarderia",
+  "summary": "Base de datos relacional en 3FN para gestionar niños matriculados, personas autorizadas para su recogida, pagadores con cuenta bancaria, menús compuestos por platos e ingredientes, alergias alimentarias y el cálculo del cargo mensual según cuota fija y comidas diarias.",
+  "normalization": [
+    "1FN: Se separan los teléfonos de contacto en persona_telefono y las alergias, platos de menús e ingredientes de platos en tablas asociativas atómicas.",
+    "2FN: En todas las tablas con clave compuesta (autorizacion_recogida, plato_ingrediente, alergia_nino, consumo_diario) los atributos no clave dependen de la clave primaria completa.",
+    "3FN: Se unifican personas autorizadas y pagadores mediante la jerarquía persona -> pagador, y el cargo mensual se calcula dinámicamente desde cuota_fija_mensual y consumo_diario sin almacenar totales derivados redundantes."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Niños activos con cuota fija alta",
+      "description": "Lista los niños sin fecha de baja cuya cuota fija mensual es igual o superior a 210 EUR, ordenados por fecha de ingreso.",
+      "sql": "SELECT num_matricula, nombre, fecha_ingreso, cuota_fija_mensual FROM nino WHERE fecha_baja IS NULL AND cuota_fija_mensual >= 210.00 ORDER BY fecha_ingreso ASC, nombre ASC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Menús en rango de precio",
+      "description": "Muestra los menús cuyo precio diario está comprendido entre 6.50 y 7.20 EUR ordenados de mayor a menor precio.",
+      "sql": "SELECT num_menu, descripcion, precio_diario FROM menu WHERE precio_diario BETWEEN 6.50 AND 7.20 ORDER BY precio_diario DESC;"
+    },
+    {
+      "id": "q3",
+      "type": "JOIN",
+      "title": "Alergias infantiles y datos del pagador",
+      "description": "Combina niños, alergias, pagadores y personas para obtener el perfil de alergias junto al titular de la cuenta bancaria.",
+      "sql": "SELECT n.num_matricula, n.nombre AS nino, a.nombre_ingrediente, a.nivel_gravedad, p.nombre AS pagador, pg.cuenta_corriente FROM nino n INNER JOIN alergia_nino a ON a.num_matricula = n.num_matricula INNER JOIN pagador pg ON pg.dni_persona = n.dni_pagador INNER JOIN persona p ON p.dni = pg.dni_persona ORDER BY n.num_matricula, a.nivel_gravedad;"
+    },
+    {
+      "id": "q4",
+      "type": "LEFT JOIN",
+      "title": "Niños y personas autorizadas para recogida",
+      "description": "Lista todos los niños matriculados junto con las personas autorizadas a recogerlos y su parentesco o relación.",
+      "sql": "SELECT n.num_matricula, n.nombre AS nino, p.nombre AS persona_autorizada, ar.relacion FROM nino n LEFT JOIN autorizacion_recogida ar ON ar.num_matricula = n.num_matricula LEFT JOIN persona p ON p.dni = ar.dni_persona ORDER BY n.num_matricula, p.nombre;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación (GROUP BY / HAVING)",
+      "title": "Cálculo del cargo mensual por niño",
+      "description": "Calcula los días comidos, el coste acumulado de comidas y el cargo total mensual para niños con al menos 2 comidas registradas.",
+      "sql": "SELECT n.num_matricula, n.nombre, COUNT(c.fecha) AS dias_comidos, n.cuota_fija_mensual, SUM(m.precio_diario) AS coste_comidas, n.cuota_fija_mensual + SUM(m.precio_diario) AS cargo_total_mensual FROM nino n INNER JOIN consumo_diario c ON c.num_matricula = n.num_matricula INNER JOIN menu m ON m.num_menu = c.num_menu GROUP BY n.num_matricula, n.nombre, n.cuota_fija_mensual HAVING COUNT(c.fecha) >= 2 ORDER BY cargo_total_mensual DESC;"
+    }
+  ]
+}

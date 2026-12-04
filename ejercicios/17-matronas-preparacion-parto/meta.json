@@ -1,0 +1,51 @@
+{
+  "id": 17,
+  "slug": "17-matronas-preparacion-parto",
+  "title": "Matronas y Clases de Preparación al Parto",
+  "subtitle": "Gestión de matronas, centros de salud, horarios de consulta, clases semanales y hojas de asistencia",
+  "category": "Salud y Atención Primaria",
+  "schema": "ej17_matronas",
+  "summary": "Base de datos relacional en 3FN para gestionar el servicio de matronas de la Seguridad Social, sus horarios diarios de consulta, los centros de salud que atienden, la especialización parcial de matronas profesoras con clases semanales y el control de asistencia de mujeres embarazadas a partir de la semana 30.",
+  "normalization": [
+    "1FN: Se separa el horario semanal variable de cada matrona en horario_matrona y el atributo compuesto gestación se descompone en los campos atómicos fecha_alta y semana_alta en embarazada.",
+    "2FN: En horario_matrona y asistencia_clase todos los atributos no clave dependen de la clave primaria compuesta completa.",
+    "3FN: No se almacena la matrona directamente en embarazada (se deriva transitivamente mediante embarazada -> centro_salud -> matrona) ni el contador de clases asistidas (se calcula dinámicamente sobre asistencia_clase)."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Embarazadas primerizas de 28 años o más",
+      "description": "Filtra las mujeres embarazadas sin hijos previos cuya edad es igual o superior a 28 años.",
+      "sql": "SELECT num_ss, nombre, edad, num_hijos, centro_salud, fecha_alta, semana_alta FROM embarazada WHERE num_hijos = 0 AND edad >= 28 ORDER BY edad DESC, nombre ASC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Clases de preparación en horario de tarde",
+      "description": "Lista las clases semanales de preparación al parto que comienzan a partir de las 17:00.",
+      "sql": "SELECT centro_clase, nombre_profesora, dia_semana, hora_inicio FROM clase_preparacion WHERE hora_inicio >= '17:00' ORDER BY hora_inicio ASC;"
+    },
+    {
+      "id": "q3",
+      "type": "JOIN",
+      "title": "Hoja de asistencia con matrona de seguimiento y profesora",
+      "description": "Reconstruye la hoja de asistencia combinando embarazadas, su centro de salud (matrona de seguimiento) y la clase a la que asistieron.",
+      "sql": "SELECT a.fecha, a.centro_clase, cp.nombre_profesora AS profesora_clase, e.nombre AS embarazada, e.edad, e.num_hijos, a.semana_gestacion_clase, cs.nombre_matrona AS matrona_seguimiento FROM asistencia_clase a INNER JOIN embarazada e ON e.num_ss = a.num_ss INNER JOIN centro_salud cs ON cs.nombre = e.centro_salud INNER JOIN clase_preparacion cp ON cp.centro_clase = a.centro_clase ORDER BY a.fecha, e.nombre;"
+    },
+    {
+      "id": "q4",
+      "type": "LEFT JOIN",
+      "title": "Matronas y clases de preparación asignadas",
+      "description": "Muestra todas las matronas junto con la clase semanal que imparten, reflejando también aquellas que no son profesoras.",
+      "sql": "SELECT m.nombre AS matrona, m.centro_atencion, cp.centro_clase, cp.dia_semana, cp.hora_inicio FROM matrona m LEFT JOIN clase_preparacion cp ON cp.nombre_profesora = m.nombre ORDER BY m.nombre;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación (GROUP BY / HAVING)",
+      "title": "Total de clases asistidas por embarazada",
+      "description": "Calcula el número acumulado de sesiones asistidas y la última semana registrada para embarazadas con 2 o más asistencias.",
+      "sql": "SELECT e.num_ss, e.nombre, cs.nombre_matrona AS matrona_seguimiento, COUNT(a.fecha) AS total_clases_asistidas, MAX(a.semana_gestacion_clase) AS ultima_semana_registrada FROM embarazada e INNER JOIN centro_salud cs ON cs.nombre = e.centro_salud INNER JOIN asistencia_clase a ON a.num_ss = e.num_ss GROUP BY e.num_ss, e.nombre, cs.nombre_matrona HAVING COUNT(a.fecha) >= 2 ORDER BY total_clases_asistidas DESC, e.nombre ASC;"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": 5,
+  "slug": "05-compania-aerea",
+  "title": "Compañía Aérea",
+  "subtitle": "Gestión de flota, bases de mantenimiento, tripulación y programación de vuelos",
+  "category": "Transporte y Logística",
+  "schema": "ej05_aerolinea",
+  "summary": "Modelo relacional en 3FN para una compañía aérea que administra aviones, pilotos, miembros de tripulación, bases operativas de regreso y mantenimiento, rutas aéreas y vuelos realizados o programados.",
+  "normalization": [
+    "1FN: Se eliminan grupos repetitivos separando los miembros de tripulación de cada vuelo en la tabla asociativa tripulacion_vuelo y asegurando atomicidad en todos los atributos.",
+    "2FN: Se separa la especialización total y exclusiva de persona en piloto y miembro_tripulacion para evitar atributos nulos y dependencias parciales respecto a la clave primaria.",
+    "3FN: Se extrae ruta_vuelo a partir de vuelo para eliminar la dependencia transitiva num_vuelo -> (origen, destino, hora_salida), y se centralizan las bases en la tabla base."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Pilotos con mayor experiencia",
+      "description": "Lista los pilotos que superan las 5000 horas de vuelo ordenados de mayor a menor experiencia.",
+      "sql": "SELECT p.codigo_persona, pe.nombre, p.horas_vuelo, pe.codigo_base FROM piloto p JOIN persona pe ON pe.codigo_persona = p.codigo_persona WHERE p.horas_vuelo > 5000 ORDER BY p.horas_vuelo DESC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Vuelos programados próximos",
+      "description": "Filtra los vuelos en estado PROGRAMADO a partir del 1 de junio de 2025 ordenados por fecha.",
+      "sql": "SELECT id_vuelo, num_vuelo, fecha, codigo_avion, codigo_piloto, estado FROM vuelo WHERE estado = 'PROGRAMADO' AND fecha >= '2025-06-01' ORDER BY fecha ASC;"
+    },
+    {
+      "id": "q3",
+      "type": "Consulta con JOIN",
+      "title": "Detalle completo de vuelos",
+      "description": "Combina vuelo, ruta_vuelo, avion y persona para mostrar origen, destino, horario, aeronave y piloto de cada vuelo.",
+      "sql": "SELECT v.id_vuelo, v.num_vuelo, r.origen, r.destino, r.hora_salida, v.fecha, a.codigo_avion, a.tipo AS tipo_avion, pe.nombre AS piloto, v.estado FROM vuelo v INNER JOIN ruta_vuelo r ON r.num_vuelo = v.num_vuelo INNER JOIN avion a ON a.codigo_avion = v.codigo_avion INNER JOIN persona pe ON pe.codigo_persona = v.codigo_piloto ORDER BY v.fecha, r.hora_salida;"
+    },
+    {
+      "id": "q4",
+      "type": "Consulta con JOIN",
+      "title": "Asignación de tripulación de cabina",
+      "description": "Muestra cada miembro de tripulación junto con los vuelos a los que ha sido asignado mediante LEFT JOIN.",
+      "sql": "SELECT pe.codigo_persona, pe.nombre AS tripulante, mt.rol_cabina, v.num_vuelo, v.fecha, v.estado FROM miembro_tripulacion mt INNER JOIN persona pe ON pe.codigo_persona = mt.codigo_persona LEFT JOIN tripulacion_vuelo tv ON tv.codigo_miembro = mt.codigo_persona LEFT JOIN vuelo v ON v.id_vuelo = tv.id_vuelo ORDER BY pe.nombre, v.fecha;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación y agrupación",
+      "title": "Personal y experiencia por base operativa",
+      "description": "Agrupa el personal por base operativa filtrando bases con al menos 2 personas y calcula el promedio de horas de vuelo de sus pilotos.",
+      "sql": "SELECT b.codigo_base, b.nombre AS base, COUNT(pe.codigo_persona) AS total_personal, COUNT(p.codigo_persona) AS total_pilotos, ROUND(AVG(p.horas_vuelo), 1) AS promedio_horas_pilotos FROM base b INNER JOIN persona pe ON pe.codigo_base = b.codigo_base LEFT JOIN piloto p ON p.codigo_persona = pe.codigo_persona GROUP BY b.codigo_base, b.nombre HAVING COUNT(pe.codigo_persona) >= 2 ORDER BY total_personal DESC;"
+    }
+  ]
+}

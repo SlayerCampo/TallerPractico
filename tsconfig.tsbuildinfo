@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/components/exerciseview.tsx","./src/components/herooverview.tsx","./src/components/livesqlplayground.tsx","./src/components/mermaiddiagram.tsx","./src/components/sidebar.tsx","./src/components/sqlcodeviewer.tsx","./src/components/topbar.tsx","./src/hooks/usepglite.ts","./src/hooks/usetheme.ts"],"version":"5.9.3"}

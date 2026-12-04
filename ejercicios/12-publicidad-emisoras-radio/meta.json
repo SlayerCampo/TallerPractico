@@ -1,0 +1,51 @@
+{
+  "id": 12,
+  "slug": "12-publicidad-emisoras-radio",
+  "title": "Publicidad en Emisoras de Radio",
+  "subtitle": "Empresas de medios, cadenas, emisoras, programacion semanal y patrocinadores",
+  "category": "Medios y Publicidad",
+  "schema": "ej12_radio_publicidad",
+  "summary": "Controla los patrocinadores insertados en la programacion semanal de emisoras y cadenas de radio, incluyendo empresas de medios propietarias, exclusividad de banda hertziana por provincia, sede central de cada cadena, franjas horarias y calculo de coste publicitario por segundo.",
+  "normalization": [
+    "1FN: Las multiples franjas horarias de cada programa y las inserciones de patrocinadores se modelan en las tablas atomicas franja_horaria y publicidad_programa.",
+    "2FN: Los segundos semanales contratados dependen de la clave compuesta (nombre_programa, num_contrato), mientras que los datos del contrato residen en patrocinador y el precio por segundo en programa.",
+    "3FN: No se almacena el coste semanal derivado (segundos_semana * precio_segundo) para evitar redundancia y anomalias de actualizacion, y se separan empresa_medios, cadena_radio y emisora."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Programas de cadena con tarifa alta por segundo",
+      "description": "Lista los programas emitidos en cadena cuyo precio por segundo es igual o superior a 35 euros.",
+      "sql": "SELECT nombre_programa, responsable, precio_segundo, nombre_cadena FROM programa WHERE ambito = 'CADENA' AND precio_segundo >= 35.00 ORDER BY precio_segundo DESC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Contratos de patrocinio de larga duracion y alto importe",
+      "description": "Filtra patrocinadores con contratos de al menos 9 meses e importe superior a 50.000 euros.",
+      "sql": "SELECT num_contrato, nombre, duracion_meses, importe_contrato FROM patrocinador WHERE duracion_meses >= 9 AND importe_contrato > 50000 ORDER BY importe_contrato DESC;"
+    },
+    {
+      "id": "q3",
+      "type": "LEFT JOIN",
+      "title": "Cadenas de radio con grupo mediatico y sede central",
+      "description": "Combina cadena_radio, empresa_medios y emisora para mostrar la propiedad y sede central de cada cadena.",
+      "sql": "SELECT c.nombre_cadena, c.director_cadena, em.nombre AS empresa_medios, e.nombre AS emisora_sede, e.provincia FROM cadena_radio c INNER JOIN empresa_medios em ON c.nif_empresa_medios = em.nif LEFT JOIN emisora e ON c.nif_emisora_sede = e.nif ORDER BY c.nombre_cadena ASC;"
+    },
+    {
+      "id": "q4",
+      "type": "INNER JOIN",
+      "title": "Coste semanal de publicidad por programa y patrocinador",
+      "description": "Calcula el coste semanal multiplicando los segundos semanales contratados por el precio por segundo del programa.",
+      "sql": "SELECT pp.nombre_programa, pa.nombre AS patrocinador, pp.segundos_semana, pr.precio_segundo, (pp.segundos_semana * pr.precio_segundo) AS coste_semanal FROM publicidad_programa pp INNER JOIN programa pr ON pp.nombre_programa = pr.nombre_programa INNER JOIN patrocinador pa ON pp.num_contrato = pa.num_contrato ORDER BY coste_semanal DESC;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregacion GROUP BY / HAVING",
+      "title": "Ingresos publicitarios semanales de programas multipatrocinador",
+      "description": "Agrupa los programas que cuentan con mas de un patrocinador y calcula segundos e ingresos semanales totales.",
+      "sql": "SELECT pr.nombre_programa, COUNT(pp.num_contrato) AS num_patrocinadores, SUM(pp.segundos_semana) AS total_segundos, SUM(pp.segundos_semana * pr.precio_segundo) AS ingreso_semanal_total FROM programa pr INNER JOIN publicidad_programa pp ON pr.nombre_programa = pp.nombre_programa GROUP BY pr.nombre_programa HAVING COUNT(pp.num_contrato) > 1 ORDER BY ingreso_semanal_total DESC;"
+    }
+  ]
+}

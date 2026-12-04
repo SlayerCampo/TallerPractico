@@ -1,0 +1,51 @@
+{
+  "id": 1,
+  "slug": "01-gabinete-abogados",
+  "title": "Gabinete de Abogados",
+  "subtitle": "Gestión de expedientes jurídicos, clientes y procuradores asignados",
+  "category": "Servicios Jurídicos",
+  "schema": "ej01_abogados",
+  "summary": "Diseño relacional en 3FN para un gabinete de abogados que controla los expedientes legales, su período y estado, el cliente titular y la asignación opcional de uno o varios procuradores por asunto.",
+  "normalization": [
+    "1FN: Cada atributo es atómico (nombre y apellidos separados, fechas individuales, sin listas multivaloradas de procuradores dentro de la tabla asunto).",
+    "2FN: En la tabla asociativa asunto_procurador con clave compuesta (num_expediente, dni_procurador), fecha_asignacion depende funcionalmente de toda la clave primaria.",
+    "3FN: Los datos personales de clientes y procuradores residen en sus propias entidades, eliminando dependencias transitivas desde num_expediente."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Asuntos en trámite ordenados cronológicamente",
+      "description": "Filtra los expedientes cuyo estado es 'En trámite' desde inicios de 2025, ordenados por fecha de inicio.",
+      "sql": "SELECT num_expediente, fecha_inicio, estado, descripcion FROM asunto WHERE estado = 'En trámite' AND fecha_inicio >= '2025-01-01' ORDER BY fecha_inicio ASC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Duración en días de asuntos archivados",
+      "description": "Obtiene los expedientes archivados con fecha de cierre y calcula su duración total ordenada de mayor a menor.",
+      "sql": "SELECT num_expediente, fecha_inicio, fecha_fin, (fecha_fin - fecha_inicio) AS duracion_dias FROM asunto WHERE estado = 'Archivado' AND fecha_fin IS NOT NULL ORDER BY duracion_dias DESC;"
+    },
+    {
+      "id": "q3",
+      "type": "INNER JOIN",
+      "title": "Expedientes con datos del cliente titular",
+      "description": "Combina las tablas asunto y cliente para mostrar cada expediente junto con el nombre completo de su cliente.",
+      "sql": "SELECT a.num_expediente, a.estado, a.fecha_inicio, c.dni, c.nombre || ' ' || c.apellidos AS cliente FROM asunto a INNER JOIN cliente c ON a.dni_cliente = c.dni ORDER BY a.num_expediente;"
+    },
+    {
+      "id": "q4",
+      "type": "LEFT JOIN",
+      "title": "Asuntos y procuradores asignados (incluye sin asignar)",
+      "description": "Muestra todos los expedientes y sus procuradores, conservando aquellos asuntos que aún no tienen procurador asignado.",
+      "sql": "SELECT a.num_expediente, a.estado, COALESCE(p.nombre || ' ' || p.apellidos, 'Sin procurador asignado') AS procurador, ap.fecha_asignacion FROM asunto a LEFT JOIN asunto_procurador ap ON a.num_expediente = ap.num_expediente LEFT JOIN procurador p ON ap.dni_procurador = p.dni ORDER BY a.num_expediente, procurador;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación (GROUP BY / HAVING)",
+      "title": "Procuradores con mayor carga de expedientes",
+      "description": "Agrupa las asignaciones por procurador y filtra aquellos que llevan 2 o más asuntos.",
+      "sql": "SELECT p.dni, p.nombre || ' ' || p.apellidos AS procurador, p.num_colegiado, COUNT(ap.num_expediente) AS total_asuntos FROM procurador p INNER JOIN asunto_procurador ap ON p.dni = ap.dni_procurador GROUP BY p.dni, p.nombre, p.apellidos, p.num_colegiado HAVING COUNT(ap.num_expediente) >= 2 ORDER BY total_asuntos DESC;"
+    }
+  ]
+}

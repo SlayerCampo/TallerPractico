@@ -1,0 +1,51 @@
+{
+  "id": 16,
+  "slug": "16-ong-ayuda-humanitaria",
+  "title": "ONG de Ayuda Humanitaria",
+  "subtitle": "Gestión de socios, cuotas, sedes, voluntariado sanitario/administrativo y envíos de ayuda",
+  "category": "Organizaciones Sociales y Logística",
+  "schema": "ej16_ong_ayuda",
+  "summary": "Esquema relacional en 3FN para una ONG que gestiona sedes por ciudad, socios con cuotas configurables, voluntarios (especializados en administrativos y sanitarios) y envíos a campos de refugiados (especializados en envíos humanitarios, de alimentos y de medicamentos).",
+  "normalization": [
+    "1FN: Se descomponen las líneas multivaluadas de alimentos, medicamentos, equipos por profesión y sedes organizadoras en tablas de detalle atómicas.",
+    "2FN: Todas las relaciones con clave primaria compuesta (sede_envio, envio_humanitario_equipo, envio_humanitario_voluntario, detalle_envio_alimento, detalle_envio_medicamento) dependen de la clave completa.",
+    "3FN: Se extrae tipo_cuota para eliminar la dependencia transitiva tipo_cuota -> importe_anual en socio, y se separan los subtipos de voluntario y envío para evitar nulos estructurales."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Voluntarios sanitarios disponibles con experiencia",
+      "description": "Filtra el personal sanitario disponible que haya participado en al menos 5 misiones o trabajos.",
+      "sql": "SELECT dni, profesion, disponible, num_trabajos FROM voluntario_sanitario WHERE disponible = TRUE AND num_trabajos >= 5 ORDER BY num_trabajos DESC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Envíos de ayuda material desde febrero de 2025",
+      "description": "Lista los envíos de alimentos y medicamentos con fecha de salida a partir del 1 de febrero de 2025.",
+      "sql": "SELECT codigo, destino, fecha_salida, tipo_envio FROM envio WHERE tipo_envio IN ('ALIMENTOS', 'MEDICAMENTOS') AND fecha_salida >= '2025-02-01' ORDER BY fecha_salida ASC;"
+    },
+    {
+      "id": "q3",
+      "type": "JOIN",
+      "title": "Personal sanitario desplegado en envíos humanitarios",
+      "description": "Combina envíos, asignaciones de voluntarios y datos del personal sanitario junto con su sede de inscripción.",
+      "sql": "SELECT e.codigo, e.destino, e.fecha_salida, v.nombre AS voluntario, vs.profesion, v.ciudad_sede FROM envio e INNER JOIN envio_humanitario_voluntario ehv ON ehv.codigo_envio = e.codigo INNER JOIN voluntario_sanitario vs ON vs.dni = ehv.dni_sanitario INNER JOIN voluntario v ON v.dni = vs.dni ORDER BY e.fecha_salida, v.nombre;"
+    },
+    {
+      "id": "q4",
+      "type": "LEFT JOIN",
+      "title": "Socios, importe de cuota anual y dirección de sede",
+      "description": "Muestra cada socio junto con el importe correspondiente a su tipo de cuota y el director de la sede a la que pertenece.",
+      "sql": "SELECT s.dni, s.nombre AS socio, s.tipo_cuota, tc.importe_anual, s.ciudad_sede, sd.director FROM socio s INNER JOIN tipo_cuota tc ON tc.tipo = s.tipo_cuota LEFT JOIN sede sd ON sd.ciudad = s.ciudad_sede ORDER BY tc.importe_anual DESC, s.nombre;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación (GROUP BY / HAVING)",
+      "title": "Recaudación anual por sede con múltiples socios",
+      "description": "Agrupa los ingresos por cuotas anuales en cada sede que cuente con más de 1 socio registrado.",
+      "sql": "SELECT s.ciudad_sede, COUNT(s.dni) AS total_socios, SUM(tc.importe_anual) AS recaudacion_anual, ROUND(AVG(tc.importe_anual), 2) AS cuota_media FROM socio s INNER JOIN tipo_cuota tc ON tc.tipo = s.tipo_cuota GROUP BY s.ciudad_sede HAVING COUNT(s.dni) > 1 ORDER BY recaudacion_anual DESC;"
+    }
+  ]
+}

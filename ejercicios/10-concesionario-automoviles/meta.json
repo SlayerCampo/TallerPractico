@@ -1,0 +1,51 @@
+{
+  "id": 10,
+  "slug": "10-concesionario-automoviles",
+  "title": "Concesionario de Automoviles",
+  "subtitle": "Modelos, equipamiento de serie y extras, stock en servicios oficiales y ventas",
+  "category": "Comercio y Automocion",
+  "schema": "ej10_concesionario",
+  "summary": "Modela el catalogo multimarca de un concesionario, la distincion dinamica entre equipamiento de serie y extras por modelo, el inventario de vehiculos por bastidor en local propio o servicios oficiales, y el registro de ventas con sus extras aplicados.",
+  "normalization": [
+    "1FN: Todos los atributos tecnicos y comerciales son atomicos; el equipamiento por modelo y los extras incluidos en cada venta se separan en tablas asociativas.",
+    "2FN: El tipo (SERIE o EXTRA) y su precio de catalogo dependen de la clave compuesta (id_modelo, id_equipamiento), mientras que el precio aplicado en una venta depende de (id_venta, id_equipamiento).",
+    "3FN: Se eliminan dependencias transitivas separando los datos tecnicos del modelo respecto a cada automovil fisico, y normalizando vendedores y servicios oficiales en tablas independientes."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Modelos premium o con alto descuento",
+      "description": "Filtra los modelos con precio base mayor a 30.000 euros o con descuento de al menos 5 por ciento.",
+      "sql": "SELECT marca, nombre_modelo, precio_base, descuento, combustible FROM modelo WHERE precio_base > 30000 OR descuento >= 5.00 ORDER BY precio_base DESC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Ventas financiadas de mayor importe",
+      "description": "Lista las ventas realizadas mediante financiera con precio cobrado superior a 33.000 euros.",
+      "sql": "SELECT id_venta, num_bastidor, precio_cobrado, modo_pago, fecha_venta, fecha_entrega FROM venta WHERE modo_pago = 'FINANCIERA' AND precio_cobrado > 33000 ORDER BY fecha_venta ASC;"
+    },
+    {
+      "id": "q3",
+      "type": "LEFT JOIN",
+      "title": "Ventas con modelo, vehiculo y canal comercial",
+      "description": "Combina ventas, automoviles, modelos, vendedores y servicios oficiales para identificar quien realizo cada operacion.",
+      "sql": "SELECT v.id_venta, m.marca, m.nombre_modelo, a.matricula, a.origen, COALESCE(ve.nombre, so.nombre) AS responsable_venta, v.precio_cobrado FROM venta v INNER JOIN automovil a ON v.num_bastidor = a.num_bastidor INNER JOIN modelo m ON a.id_modelo = m.id_modelo LEFT JOIN vendedor ve ON v.nif_vendedor = ve.nif LEFT JOIN servicio_oficial so ON v.nif_servicio_oficial = so.nif ORDER BY v.fecha_venta ASC;"
+    },
+    {
+      "id": "q4",
+      "type": "INNER JOIN",
+      "title": "Catalogo de extras disponibles por modelo",
+      "description": "Muestra los equipamientos opcionales y su precio extra asociados a cada modelo de automovil.",
+      "sql": "SELECT m.marca, m.nombre_modelo, e.nombre AS equipamiento, me.precio_extra FROM modelo m INNER JOIN modelo_equipamiento me ON m.id_modelo = me.id_modelo INNER JOIN equipamiento e ON me.id_equipamiento = e.id_equipamiento WHERE me.tipo = 'EXTRA' ORDER BY m.marca, me.precio_extra DESC;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregacion GROUP BY / HAVING",
+      "title": "Facturacion y ticket medio por modo de pago",
+      "description": "Agrupa las ventas por modalidad de pago y muestra las que acumulan al menos dos operaciones.",
+      "sql": "SELECT modo_pago, COUNT(*) AS num_ventas, SUM(precio_cobrado) AS total_facturado, ROUND(AVG(precio_cobrado), 2) AS precio_medio FROM venta GROUP BY modo_pago HAVING COUNT(*) >= 2 ORDER BY total_facturado DESC;"
+    }
+  ]
+}

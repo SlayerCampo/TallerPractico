@@ -1,0 +1,51 @@
+{
+  "id": 7,
+  "slug": "07-asociacion-cines",
+  "title": "Asociación de Cines",
+  "subtitle": "Servicio de cartelera telefónica con cines, salas, tarifas, películas y pases",
+  "category": "Ocio y Entretenimiento",
+  "schema": "ej07_cines",
+  "summary": "Diseño relacional en 3FN para el servicio telefónico de una asociación de cines, soportando múltiples salas por cine, horarios de pases (incluyendo matinales), tarifas por día, ficha técnica de películas y hasta tres protagonistas.",
+  "normalization": [
+    "1FN: Se eliminan atributos multivaluados separando las tarifas en tarifa_cine, los protagonistas en protagonista_pelicula (con restricción 1..3) y los horarios de proyección en pase.",
+    "2FN: Cada atributo no clave depende íntegramente de la clave primaria de su entidad; las salas se modelan independientemente en sala para reflejar complejos multisala.",
+    "3FN: Los datos del cine (calle, número, teléfono) y de la película (director, género, clasificación) se almacenan una sola vez sin dependencias transitivas en la tabla de pases."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Películas familiares de dibujos y comedia",
+      "description": "Filtra las películas de género Dibujos o Comedia con clasificación tolerada para menores.",
+      "sql": "SELECT id_pelicula, titulo, director, genero, clasificacion FROM pelicula WHERE genero IN ('Dibujos', 'Comedia') AND clasificacion = 'Tolerada menores' ORDER BY genero, titulo;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Tarifas promocionales vigentes",
+      "description": "Obtiene las tarifas reducidas de hasta 350 unidades monetarias ordenadas por cine y modalidad.",
+      "sql": "SELECT id_tarifa, id_cine, tipo_dia, precio FROM tarifa_cine WHERE precio <= 350.00 ORDER BY id_cine, tipo_dia;"
+    },
+    {
+      "id": "q3",
+      "type": "Consulta con JOIN",
+      "title": "Horarios de películas de dibujos animados",
+      "description": "Responde a la consulta del servicio telefónico sobre dónde y a qué hora se proyectan películas de dibujos animados.",
+      "sql": "SELECT c.nombre AS cine, c.telefono, s.numero_sala, p.titulo, p.director, pa.hora_pase, pa.es_matinal FROM pase pa INNER JOIN sala s ON s.id_sala = pa.id_sala INNER JOIN cine c ON c.id_cine = s.id_cine INNER JOIN pelicula p ON p.id_pelicula = pa.id_pelicula WHERE p.genero = 'Dibujos' ORDER BY c.nombre, pa.hora_pase;"
+    },
+    {
+      "id": "q4",
+      "type": "Consulta con JOIN",
+      "title": "Películas y su reparto principal",
+      "description": "Muestra todas las películas en cartelera junto con sus protagonistas registrados mediante LEFT JOIN.",
+      "sql": "SELECT p.titulo, p.genero, p.director, pr.orden, pr.nombre_actor FROM pelicula p LEFT JOIN protagonista_pelicula pr ON pr.id_pelicula = p.id_pelicula ORDER BY p.titulo, pr.orden;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación y agrupación",
+      "title": "Cines con mayor oferta de pases",
+      "description": "Agrupa los pases por cine para identificar aquellos con al menos 3 proyecciones, mostrando películas distintas y tarifa media.",
+      "sql": "SELECT c.nombre AS cine, COUNT(pa.id_pase) AS total_pases, COUNT(DISTINCT pa.id_pelicula) AS peliculas_distintas, ROUND(AVG(tc.precio), 2) AS precio_medio_tarifa FROM cine c INNER JOIN sala s ON s.id_cine = c.id_cine INNER JOIN pase pa ON pa.id_sala = s.id_sala LEFT JOIN tarifa_cine tc ON tc.id_cine = c.id_cine GROUP BY c.id_cine, c.nombre HAVING COUNT(pa.id_pase) >= 3 ORDER BY total_pases DESC;"
+    }
+  ]
+}

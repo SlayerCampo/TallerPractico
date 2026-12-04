@@ -1,0 +1,51 @@
+{
+  "id": 15,
+  "slug": "15-agencia-inmobiliaria",
+  "title": "Agencia Inmobiliaria",
+  "subtitle": "Gestión de inmuebles en venta o alquiler, jerarquía de viviendas/locales, custodia de llaves y visitas",
+  "category": "Inmobiliaria y Comercio",
+  "schema": "ej15_inmobiliaria",
+  "summary": "Modelo relacional en 3FN para una agencia inmobiliaria con múltiples oficinas. Modela la jerarquía total y exclusiva de inmuebles (viviendas divididas en pisos nuevos/ocasión, casas y villas, frente a locales comerciales), estancias, características, zonas del mapa, propietarios, llaves en oficina y visitas de clientes.",
+  "normalization": [
+    "1FN: Se extraen las características multivaluadas a inmueble_caracteristica y el desglose de estancias por tipo y cantidad a vivienda_estancia.",
+    "2FN: Todas las relaciones compuestas (vivienda_estancia, inmueble_caracteristica, visita) dependen funcionalmente de toda su clave primaria.",
+    "3FN: La especialización en tablas separadas (inmueble -> vivienda -> piso/casa/villa y local_comercial) evita columnas nulas masivas y separa zonas, oficinas y propietarios en sus propias relaciones sin dependencias transitivas."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Inmuebles en venta y alquiler simultáneamente",
+      "description": "Lista los inmuebles que tienen definidos tanto precio de venta como precio de alquiler, ordenados por precio de venta.",
+      "sql": "SELECT ref, tipo_inmueble, direccion, m2, precio_venta, precio_alquiler FROM inmueble WHERE precio_venta IS NOT NULL AND precio_alquiler IS NOT NULL ORDER BY precio_venta ASC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Villas con gran parcela",
+      "description": "Filtra las villas cuya parcela supera los 850 m2 ordenadas de mayor a menor extensión.",
+      "sql": "SELECT ref, urbanizacion, parcela_m2 FROM villa WHERE parcela_m2 > 850.00 ORDER BY parcela_m2 DESC;"
+    },
+    {
+      "id": "q3",
+      "type": "JOIN",
+      "title": "Pisos con zona, propietario y oficina de llaves",
+      "description": "Combina pisos, inmuebles y propietarios para consultar disponibilidad, zona de mapa y ubicación de llaves.",
+      "sql": "SELECT p.ref, p.estado_piso, p.nombre_zona, i.m2, i.precio_venta, pr.nombre AS propietario, i.oficina_llaves FROM piso p INNER JOIN inmueble i ON i.ref = p.ref INNER JOIN propietario pr ON pr.id_propietario = i.id_propietario ORDER BY p.nombre_zona, i.precio_venta;"
+    },
+    {
+      "id": "q4",
+      "type": "JOIN",
+      "title": "Registro cronológico de visitas de clientes",
+      "description": "Muestra las visitas realizadas o programadas con los datos del inmueble, cliente y comentario registrado.",
+      "sql": "SELECT i.ref, i.tipo_inmueble, i.direccion, c.nombre AS cliente, v.fecha_hora, v.comentario FROM inmueble i INNER JOIN visita v ON v.ref_inmueble = i.ref INNER JOIN cliente c ON c.id_cliente = v.id_cliente ORDER BY v.fecha_hora DESC;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación (GROUP BY / HAVING)",
+      "title": "Cartera por propietario con 3 o más inmuebles",
+      "description": "Calcula el total de inmuebles, precio medio de venta y superficie acumulada para propietarios con al menos 3 inmuebles.",
+      "sql": "SELECT pr.nombre AS propietario, COUNT(i.ref) AS total_inmuebles, ROUND(AVG(i.precio_venta), 2) AS precio_venta_medio, SUM(i.m2) AS superficie_total_m2 FROM propietario pr INNER JOIN inmueble i ON i.id_propietario = pr.id_propietario GROUP BY pr.id_propietario, pr.nombre HAVING COUNT(i.ref) >= 3 ORDER BY total_inmuebles DESC, precio_venta_medio DESC;"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": 8,
+  "slug": "08-base-bibliografica-investigacion",
+  "title": "Base Bibliográfica de Investigación",
+  "subtitle": "Catálogo científico de artículos, autores, informes técnicos, congresos y revistas",
+  "category": "Ciencia e Investigación",
+  "schema": "ej08_bibliografia",
+  "summary": "Esquema relacional en 3FN para la gestión bibliográfica de un grupo universitario de investigación, modelando artículos con especialización total y exclusiva en informes técnicos, actas de congreso y revistas científicas, junto con localización de copias e investigadores.",
+  "normalization": [
+    "1FN: Se eliminan atributos multivaluados extrayendo palabras clave en articulo_palabra_clave, temas de investigadores en investigador_tema y temas de revistas en revista_tema; las páginas se dividen en pagina_primera y pagina_ultima.",
+    "2FN: La especialización total y exclusiva de articulo se separa en informe_tecnico, articulo_congreso y articulo_revista, evitando nulos masivos y dependencias parciales.",
+    "3FN: Se extraen las entidades congreso y revista para eliminar dependencias transitivas desde el nombre del congreso (tipo, frecuencia, año inicial) y desde el nombre de la revista (editor, frecuencia, año inicial)."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Copias físicas archivadas en el laboratorio",
+      "description": "Lista los artículos de los que el grupo posee copia física ubicada en las estanterías del laboratorio.",
+      "sql": "SELECT id_articulo, titulo, tipo_publicacion, localizacion FROM articulo WHERE tiene_copia = TRUE AND localizacion LIKE 'Estantería Laboratorio%' ORDER BY tipo_publicacion, titulo;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Congresos internacionales históricos",
+      "description": "Filtra los congresos de carácter internacional cuya primera edición se celebró antes de 1980.",
+      "sql": "SELECT id_congreso, nombre, tipo, frecuencia, anio_inicio FROM congreso WHERE tipo = 'Internacional' AND anio_inicio < 1980 ORDER BY anio_inicio ASC;"
+    },
+    {
+      "id": "q3",
+      "type": "Consulta con JOIN",
+      "title": "Ficha bibliográfica de artículos en revistas",
+      "description": "Combina articulo, articulo_revista y revista para mostrar título, revista, editor, número, año y extensión en páginas.",
+      "sql": "SELECT a.titulo, r.nombre AS revista, r.editor, ar.numero_revista, ar.anio, ar.pagina_primera, ar.pagina_ultima, (ar.pagina_ultima - ar.pagina_primera + 1) AS num_paginas FROM articulo a INNER JOIN articulo_revista ar ON ar.id_articulo = a.id_articulo INNER JOIN revista r ON r.id_revista = ar.id_revista ORDER BY ar.anio DESC, r.nombre;"
+    },
+    {
+      "id": "q4",
+      "type": "Consulta con JOIN",
+      "title": "Investigadores y sus publicaciones",
+      "description": "Muestra todos los investigadores registrados (incluyendo los que aún no figuran como autores) junto con sus artículos mediante LEFT JOIN.",
+      "sql": "SELECT i.nombre AS investigador, i.centro, a.titulo AS articulo, a.tipo_publicacion, c.orden_autor FROM investigador i LEFT JOIN colabora c ON c.id_investigador = i.id_investigador LEFT JOIN articulo a ON a.id_articulo = c.id_articulo ORDER BY i.nombre, a.id_articulo;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación y agrupación",
+      "title": "Productividad por investigador",
+      "description": "Agrupa las colaboraciones por investigador mostrando aquellos con al menos 2 artículos y cuántas copias físicas dispone el grupo.",
+      "sql": "SELECT i.nombre AS investigador, i.centro, COUNT(c.id_articulo) AS total_articulos, SUM(CASE WHEN a.tiene_copia THEN 1 ELSE 0 END) AS copias_disponibles FROM investigador i INNER JOIN colabora c ON c.id_investigador = i.id_investigador INNER JOIN articulo a ON a.id_articulo = c.id_articulo GROUP BY i.id_investigador, i.nombre, i.centro HAVING COUNT(c.id_articulo) >= 2 ORDER BY total_articulos DESC, i.nombre;"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": 14,
+  "slug": "14-ocit-contratos-investigacion",
+  "title": "OCIT: Contratos de Investigación",
+  "subtitle": "Extensión del sistema de convocatorias públicas con fichero unificado de contratos y unidades de gestión",
+  "category": "Universidad e Investigación",
+  "schema": "ej14_ocit_contratos",
+  "summary": "Esquema relacional en 3FN que extiende el modelo de convocatorias y solicitudes de la OCIT para incorporar el fichero unificado de contratos (proyectos públicos aprobados y contratos con empresas), los datos de las empresas y la asignación de departamentos a unidades de gestión económica.",
+  "normalization": [
+    "1FN: Todos los atributos de organismos, convocatorias, solicitudes, empresas y contratos son atómicos y cuentan con claves primarias bien definidas.",
+    "2FN: En convocatoria (clave compuesta numero, programa) y en el resto de tablas, ningún atributo no clave depende parcialmente de la clave primaria.",
+    "3FN: Se eliminan dependencias transitivas en contrato: el departamento y la unidad de gestión se obtienen transitivamente desde grupo_investigacion -> departamento -> unidad_gestion, y el organismo financiador de un proyecto público se obtiene a través de solicitud -> convocatoria -> organismo."
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "type": "Filtro condicional",
+      "title": "Solicitudes aprobadas de alto presupuesto",
+      "description": "Obtiene las solicitudes aprobadas cuyo importe supera los 100.000 EUR, ordenadas por importe descendente.",
+      "sql": "SELECT titulo, grupo_inv, importe, duracion_meses, f_present FROM solicitud WHERE aprobada = TRUE AND importe > 100000.00 ORDER BY importe DESC;"
+    },
+    {
+      "id": "q2",
+      "type": "Filtro condicional",
+      "title": "Contratos con empresas al 21% de IVA",
+      "description": "Filtra los contratos realizados directamente con empresas que aplican un tipo de IVA del 21%.",
+      "sql": "SELECT codigo, titulo, grupo_inv, importe, tipo_iva FROM contrato WHERE tipo_contrato = 'CONTRATO_EMPRESA' AND tipo_iva = 21.00 ORDER BY importe DESC;"
+    },
+    {
+      "id": "q3",
+      "type": "JOIN",
+      "title": "Contratos con unidad de gestión y entidad financiadora",
+      "description": "Combina contratos, grupos, departamentos, empresas y convocatorias para mostrar la trazabilidad completa de cada contrato.",
+      "sql": "SELECT ct.codigo, ct.titulo, ct.tipo_contrato, g.nombre AS grupo, d.nombre AS departamento, d.unidad_gestion, COALESCE(e.nombre, conv.organismo) AS entidad_financiadora, ct.importe FROM contrato ct INNER JOIN grupo_investigacion g ON g.nombre = ct.grupo_inv INNER JOIN departamento d ON d.nombre = g.departamento LEFT JOIN empresa e ON e.nif = ct.nif_empresa LEFT JOIN solicitud s ON s.titulo = ct.titulo_solicitud LEFT JOIN convocatoria conv ON conv.numero = s.num_conv AND conv.programa = s.prog_conv ORDER BY ct.codigo;"
+    },
+    {
+      "id": "q4",
+      "type": "LEFT JOIN",
+      "title": "Convocatorias y solicitudes asociadas",
+      "description": "Muestra todas las convocatorias públicas junto con las solicitudes presentadas y su estado de aprobación.",
+      "sql": "SELECT c.numero, c.programa, c.organismo, s.titulo AS solicitud, s.aprobada, s.importe FROM convocatoria c LEFT JOIN solicitud s ON s.num_conv = c.numero AND s.prog_conv = c.programa ORDER BY c.fecha, s.titulo;"
+    },
+    {
+      "id": "q5",
+      "type": "Agregación (GROUP BY / HAVING)",
+      "title": "Volumen económico por unidad de gestión",
+      "description": "Agrupa los contratos por unidad de gestión económica mostrando número de contratos, importe total e importe medio para unidades con más de 1 contrato.",
+      "sql": "SELECT d.unidad_gestion, COUNT(ct.codigo) AS total_contratos, SUM(ct.importe) AS importe_total, ROUND(AVG(ct.importe), 2) AS importe_medio FROM contrato ct INNER JOIN grupo_investigacion g ON g.nombre = ct.grupo_inv INNER JOIN departamento d ON d.nombre = g.departamento GROUP BY d.unidad_gestion HAVING COUNT(ct.codigo) > 1 ORDER BY importe_total DESC;"
+    }
+  ]
+}
